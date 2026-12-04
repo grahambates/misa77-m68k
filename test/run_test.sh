@@ -47,13 +47,13 @@ esac
 case "$LEVEL" in
     6)
         case "$VARIANT" in
-            speed) DEF_SPEED="-DUSE_HEAVY_SPEED" ;;
-            *)     DEF_SPEED="-DUSE_HEAVY" ;;
+            speed) DEF_SPEED="-DUSE_HEAVY -DM77_HEAVY_FAST=1" ;;
+            *)     DEF_SPEED="-DUSE_HEAVY -DM77_HEAVY_FAST=0" ;;
         esac ;;
     [1-5])
         case "$VARIANT" in
-            speed) DEF_SPEED="-DUSE_SPEED" ;;
-            *)     DEF_SPEED="" ;;
+            speed) DEF_SPEED="-DM77_LIGHT_FAST=1" ;;
+            *)     DEF_SPEED="-DM77_LIGHT_FAST=0" ;;
         esac ;;
     *)
         echo "no 68000 decoder for level $LEVEL (light = 1..5, heavy = 6; entropy 11..13 unsupported)" >&2

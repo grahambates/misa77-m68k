@@ -10,8 +10,10 @@
 ; Read `d0` bytes from `a2` and compare against the original file on the host.
 ;
 ; Build-time defines (passed via vasm -D):
-;   OUT_MAX   : size of the output buffer in bytes (>= original size)
-;   USE_SPEED : if defined, link the speed decoder, else the size decoder
+;   OUT_MAX         : size of the output buffer in bytes (>= original size)
+;   USE_HEAVY       : link the heavy decoder; else light
+;   M77_LIGHT_FAST  : 1 = light speed build (default), 0 = light size build
+;   M77_HEAVY_FAST  : 1 = heavy speed build (default), 0 = heavy size build
 
         incdir  ..
 
@@ -34,18 +36,10 @@ decoded:                                        ; timing endpoint (measure misa_
         illegal                                 ; trap: inspect d0 (len) and a2 (out base)
 .hang:  bra.s   .hang
 
-        ifd     USE_HEAVY_SPEED
-        include "misa77_heavy_speed.asm"
-        else
         ifd     USE_HEAVY
-        include "misa77_heavy_size.asm"
+        include "misa77_heavy.asm"              ; size vs speed via -DM77_HEAVY_FAST=0/1
         else
-        ifd     USE_SPEED
-        include "misa77_light_speed.asm"
-        else
-        include "misa77_light_size.asm"
-        endif
-        endif
+        include "misa77_light.asm"              ; size vs speed via -DM77_LIGHT_FAST=0/1
         endif
 
         section data,data

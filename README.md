@@ -1,22 +1,26 @@
 # misa77 68000 decoders
 
-Native Motorola 68000 decoders for [misa77](https://github.com/welcome-to-the-sunny-side/misa77) streams, for classic Amiga (and other 68000) targets. This directory implements the **light** format (levels 1-5) in
-size and speed-optimised variants, and the **heavy** format (level 6).
+Native Motorola 68000 decoders for [misa77](https://github.com/welcome-to-the-sunny-side/misa77) streams, for classic Amiga (and other 68000) targets. This directory implements the **light** format (levels 1-5) as a
+single decoder with a size/speed build flag, and the **heavy** format (level 6).
 
-| File                                             | What                                                                 | Code size                    |
-| ------------------------------------------------ | -------------------------------------------------------------------- | ---------------------------- |
-| `misa77_light_size.asm`                          | Light decoder, size-optimised (compact, exact copies)                | 178 bytes                    |
-| `misa77_light_speed.asm`                         | Light decoder, speed-optimised (copy ladder + aligned `move.l` copy) | 346 bytes                    |
-| `misa77_heavy_size.asm`                          | Heavy decoder (level 6), size-optimised                              | 248 bytes code + 4 KB tables |
-| `misa77_heavy_speed.asm`                         | Heavy decoder (level 6), speed-optimised (copy ladder + build flags) | 424 bytes code + 4 KB tables |
-| `misa77.i`                                       | Shared constants + LE-load macros                                    | —                            |
-| `misa77_heavy_tables.i` / `gen_heavy_tables.cpp` | decode tables (generated) + their generator                          | —                            |
+| File                                             | What                                                          | Code size                 |
+| ------------------------------------------------ | ------------------------------------------------------------- | ------------------------- |
+| `misa77_light.asm`                               | Light decoder (levels 1-5); `M77_LIGHT_FAST` picks speed/size | 346 / 178 B (speed/size)  |
+| `misa77_heavy.asm`                               | Heavy decoder (level 6); `M77_HEAVY_FAST` picks speed/size    | 424 / 234 B + 4 KB tables |
+| `misa77.i`                                       | Shared constants + LE-load macros                             | —                         |
+| `misa77_heavy_tables.i` / `gen_heavy_tables.cpp` | decode tables (generated) + their generator                   | —                         |
 
 All are plain **68000** (A500/A600 compatible — no 020+ instructions), written
 in **vasm Motorola syntax**.
 
-> Status: light (size + speed) and heavy (size + speed) are implemented and
-> verified. Entropy (levels 11-13) is not planned; see "Roadmap".
+> Status: light and heavy are each a single decoder with a size/speed build flag,
+> implemented and verified. Entropy (levels 11-13) is not planned; see "Roadmap".
+
+The light decoder is a single source with a build flag (set near the top, or via
+`-D`): **`M77_LIGHT_FAST`** — `1` (default) builds the speed path (copy ladder +
+aligned `move.l` bulk copy, 346 B); `0` builds the size path (plain byte loops,
+178 B). `M77_LIGHT_FAST=1` also honours `M77_LIGHT_MOVE_ALIGNED` (default 1; the
+`move.l` 32-byte bulk path, for large same-parity copies).
 
 The heavy decoder supports both codebooks (A/S, selected from the flags byte),
 3-byte offsets, and multi-block streams; the repeat distance persists across
@@ -26,17 +30,18 @@ decode tables are generated from the misa77 source's `codebook.h` by `gen_heavy_
 (point `-I` at the misa77 `src` dir):
 `c++ -std=c++20 -I/path/to/misa77/src gen_heavy_tables.cpp -o gen && ./gen > misa77_heavy_tables.i`.
 
-`heavy_speed.asm` has build-time flags (set near the top) to trade size/scope for
-speed; the defaults give the benchmark numbers below:
+`misa77_heavy.asm` has build-time flags (set near the top, or via `-D`) to trade
+size/scope for speed; the defaults give the benchmark numbers below:
 
-| Flag                    | Default | Effect                                                                                                                                                              |
-| ----------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HEAVY_MOVE_ALIGNED`    | 1       | `move.l` 32-byte bursts for large same-parity copies (else byte ladder)                                                                                             |
-| `HEAVY_INLINE_CP`       | 1       | inline the 32-byte burst (avoids a `bsr`), ~+64 bytes                                                                                                               |
-| `HEAVY_WORD_ONLY`       | 1       | 16-bit `tok_cnt` + `dbf` token loop. **Assumes ≤ 65535 tokens per block** — true for all realistic Amiga data but not every valid stream; set 0 for full generality |
-| `HEAVY_SKIP_SMALL`      | 0       | 1 drops the raw/small-input path                                                                                                                                    |
-| `HEAVY_SUPPORT_A_TABLE` | 1       | codebook A (inputs ≥ 256 KiB, 3-byte offsets); 0 drops it (~2 KB)                                                                                                   |
-| `HEAVY_SUPPORT_S_TABLE` | 1       | codebook S (inputs < 256 KiB); 0 drops it (~2 KB)                                                                                                                   |
+| Flag                        | Default | Effect                                                                                                                                                              |
+| --------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `M77_HEAVY_FAST`            | 1       | `1` = speed build (copy ladder/bursts, 424 B); `0` = size build (plain byte loops, 234 B). The flags below apply to the speed build                                 |
+| `M77_HEAVY_MOVE_ALIGNED`    | 1       | `move.l` 32-byte bursts for large same-parity copies (else byte ladder)                                                                                             |
+| `M77_HEAVY_INLINE_CP`       | 1       | inline the 32-byte burst (avoids a `bsr`), ~+64 bytes                                                                                                               |
+| `M77_HEAVY_WORD_ONLY`       | 1       | 16-bit `tok_cnt` + `dbf` token loop. **Assumes ≤ 65535 tokens per block** — true for all realistic Amiga data but not every valid stream; set 0 for full generality |
+| `M77_HEAVY_SKIP_SMALL`      | 0       | 1 drops the raw/small-input path                                                                                                                                    |
+| `M77_HEAVY_SUPPORT_A_TABLE` | 1       | codebook A (inputs ≥ 256 KiB, 3-byte offsets); 0 drops it (~2 KB)                                                                                                   |
+| `M77_HEAVY_SUPPORT_S_TABLE` | 1       | codebook S (inputs < 256 KiB); 0 drops it (~2 KB)                                                                                                                   |
 
 A stream's codebook is fixed by the encoder (bit 2 of the flags byte), so dropping a
 table only works if your pipeline never produces that codebook — e.g. S-table-only
@@ -140,22 +145,26 @@ _sample_, one LSP module = _music_) with the compressors each codec ships; figur
 are size-weighted per category. Baselines: LZ4 (Arnaud Carré's `lz4-68k`), ZX0
 (`unzx0.asm`, Marty/Hodges; `salvador` compressor) and DEFLATE (Keir Fraser's
 `inflate.asm`, all optimisations). Code sizes: misa light 178 B (size) / 346 B
-(speed); misa heavy 248 B (size) / 424 B (speed) + 4 KB tables (either codebook table
+(speed); misa heavy 234 B (size) / 424 B (speed) + 4 KB tables (either codebook table
 droppable at ~2 KB via build flags); lz4 180 B; zx0 172 B; deflate 968 B + ~2.9 KB
 scratch. Only misa and lz4/zx0 need no scratch RAM.
 
-Ratio (%) / decode KB/s, by data type (misa light/heavy = speed variants). Light is
-shown at level 3 (fastest-decode default) and level 5 (best light ratio, same format
-and decoder); all baselines are at max compression effort:
+Ratio (%) / decode KB/s, by data type. The misa rows are the speed variants unless
+marked `(size)`; light is shown at level 3 (fastest-decode default) and level 5 (best
+light ratio, same format and decoder); all baselines are at max compression effort.
+The `(size)` rows have identical ratios (same encoder) and show the size variant's
+throughput — measured at the same level as the speed row above them:
 
-| Codec         | Code           | Sample         | Music          | All            |
-| ------------- | -------------- | -------------- | -------------- | -------------- |
-| misa-heavy    | 21.0 / **331** | 90.4 / 336     | 25.5 / **294** | 24.8 / **331** |
-| misa-light -3 | 30.3 / 259     | 95.8 / **515** | 32.8 / 277     | 33.9 / 267     |
-| misa-light -5 | 27.2 / 255     | 89.9 / 258     | 30.7 / 264     | 30.7 / 256     |
-| lz4           | 22.2 / 235     | 89.2 / 215     | 26.2 / 227     | 25.8 / 234     |
-| zx0           | **18.6** / 192 | **82.1** / 114 | **19.5** / 181 | **22.1** / 185 |
-| deflate       | 19.1 / 118     | 79.5 / 40      | 20.9 / 102     | 22.4 / 107     |
+| Codec                | Code           | Sample         | Music          | All            |
+| -------------------- | -------------- | -------------- | -------------- | -------------- |
+| misa-heavy           | 21.0 / **331** | 90.4 / 336     | 25.5 / **294** | 24.8 / **331** |
+| misa-heavy (size)    | 21.0 / 197     | 90.4 / 213     | 25.5 / 192     | 24.8 / 198     |
+| misa-light -3        | 30.3 / 259     | 95.8 / **515** | 32.8 / 277     | 33.9 / 267     |
+| misa-light -3 (size) | 30.3 / 207     | 95.8 / 222     | 32.8 / 213     | 33.9 / 208     |
+| misa-light -5        | 27.2 / 255     | 89.9 / 258     | 30.7 / 264     | 30.7 / 256     |
+| lz4                  | 22.2 / 235     | 89.2 / 215     | 26.2 / 227     | 25.8 / 234     |
+| zx0                  | **18.6** / 192 | **82.1** / 114 | **19.5** / 181 | **22.1** / 185 |
+| deflate              | 19.1 / 118     | 79.5 / 40      | 20.9 / 102     | 22.4 / 107     |
 
 Takeaways:
 
@@ -179,6 +188,16 @@ Takeaways:
   deflate is the slowest and most data-dependent (118 KB/s on code, 40 on samples, as
   Huffman tree-walks dominate on high entropy). zx0/deflate need no 68020 and stay
   smallest.
+- **The size variants are a narrow niche — for pure size-constrained use, prefer zx0
+  or lz4.** They keep misa's ratio but at byte-loop speed (same streams, ~22% slower
+  for light at 267 -> 208 KB/s / 168 B saved, ~43% for heavy at 331 -> 189 / 176 B),
+  and that lands them in a weak spot against the baselines: zx0 (172 B) beats both on
+  ratio at a similar code size, and lz4 (180 B) is smaller *and* faster than heavy-size
+  — which, with its 4 KB tables, isn't really "small" at all. The size variants earn
+  their place mainly when you're already committed to the misa format (sharing an
+  encoder/pipeline with the speed decoders) or want the smallest self-contained,
+  table/scratch-free decoder (light-size, 178 B, still a touch faster than zx0 but at a
+  much worse ratio). Otherwise reach for a speed variant, or zx0/lz4.
 - **Scalar vs SIMD**: on x86 misa decodes ~2x faster than LZ4 via wide (32-byte,
   overlap-free) vector copies; on a scalar 68000 everyone is a `move.b`-ladder
   decoder, so misa's lead narrows — it comes here from token structure (fewer, longer

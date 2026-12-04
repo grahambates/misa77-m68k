@@ -1,12 +1,19 @@
 ********************************************************************************
-; misa77 - Light-format decoder, SPEED-optimised (68000, vasm Motorola syntax)
+; misa77 - Light-format decoder (68000, vasm Motorola syntax)
 ; SPDX-License-Identifier: MIT
 ********************************************************************************
 
         include "misa77.i"
 
-M77_LIGHT_MOVE_ALIGNED = 1                      ; bulk copies use move.l 32-byte blocks when src/dst share parity
-
+;-------------------------------------------------------------------------------
+; Build flags (set before including, or via vasm -D). Defaults = speed build.
+;-------------------------------------------------------------------------------
+        ifnd    M77_LIGHT_FAST
+M77_LIGHT_FAST = 1                              ; 1 = speed (copy ladder + bulk copy, ~346 B)
+        endc                                    ; 0 = size  (plain byte loops, ~178 B)
+        ifnd    M77_LIGHT_MOVE_ALIGNED
+M77_LIGHT_MOVE_ALIGNED = 1                      ; (FAST only) bulk copies use move.l 32-byte blocks when src/dst share parity
+        endc
 
 ********************************************************************************
 ; Decodes a raw misa77 *light* stream (levels 1-5).
@@ -17,7 +24,7 @@ M77_LIGHT_MOVE_ALIGNED = 1                      ; bulk copies use move.l 32-byte
 ;-------------------------------------------------------------------------------
 ; Calling convention:
 ;   IN : a0 = source (raw light stream; must be word-aligned / even)
-;        a1 = destination buffer (>= n bytes; +32 slack recommended)
+;        a1 = destination buffer (>= n bytes; +32 slack recommended for FAST)
 ;        d0 = source size in bytes (the exact compressed length)
 ;   OUT: d0 = number of bytes written (== n)
 ;-------------------------------------------------------------------------------
@@ -56,7 +63,9 @@ Misa77Decode:
         move.l  a4,a1                           ; a1 = literals (moving, reverse)
         lea     16(a0),a0                       ; a0 = control (moving, forward)
 
+        ifne    M77_LIGHT_FAST
         lea     cpy_ret(pc),a6                  ; a6 = base for computed-jump copies
+        endc
 
 .loop:
         cmpa.l  a1,a0
@@ -71,9 +80,15 @@ Misa77Decode:
         addq.w  #M77_MATCH_BIAS,d0              ; match_len (4..32)
 
         moveq   #0,d2                           ; offset v (little-endian 16-bit)
+        ifne    M77_LIGHT_FAST
         move.b  1(a0),-(sp)                     ; high byte -> stack high byte (lsl #8 trick)
         move.w  (sp)+,d2                        ; d2 low word = b1<<8 | stale
         move.b  (a0),d2                         ; low byte = b0 (overwrites stale)
+        else
+        move.b  1(a0),d2                        ; high byte
+        lsl.w   #8,d2
+        move.b  (a0),d2                         ; low byte
+        endc
         addq.l  #2,a0
         add.l   #M77_MIN_DIS,d2                 ; dis = v + 33
 
@@ -93,6 +108,7 @@ Misa77Decode:
 ;--- literals: a1 -= lit_len, copy forward ---
         sub.l   d1,a1
         move.l  a1,a3                           ; src = literal run
+        ifne    M77_LIGHT_FAST
         cmp.l   #32,d1
         bhi.s   .biglit
         move.w  d1,d3                           ; small run (common): copy exactly lit_len
@@ -102,26 +118,50 @@ Misa77Decode:
         bra.s   .match
 .biglit:                                        ; long run: alignment-aware bulk copy
         bsr     bulkcopy                        ; copies d1 bytes (a3)->(a2), advances a2
+        else
+        move.l  d1,d3
+        beq.s   .match                          ; no literals this token
+.lc:    move.b  (a3)+,(a2)+
+        subq.l  #1,d3
+        bne.s   .lc
+        endc
 
 ;--- match: copy match_len bytes from (out - dis); no overlap (dis >= 33 > 32) ---
 .match:
         move.l  a2,a3
         sub.l   d2,a3                           ; src = out - dis
-        move.w  d0,d3                           ; match_len is always <= 32: direct ladder entry
-        add.w   d3,d3
+        move.w  d0,d3
+        ifne    M77_LIGHT_FAST
+        add.w   d3,d3                            ; match_len is always <= 32: direct ladder entry
         neg.w   d3
         jsr     (a6,d3.w)
+        else
+        subq.w  #1,d3
+.mc:    move.b  (a3)+,(a2)+
+        dbf     d3,.mc
+        endc
         bra     .loop
 
 ;--- append literal suffix, return bytes written ---
 .end:
+        ifne    M77_LIGHT_FAST
         move.l  d6,d1                           ; count = literal_suffix_cnt
         move.l  a4,a3                           ; src = litstart
         bsr     bulkcopy
+        else
+        move.l  d6,d3
+        beq.s   .fin
+        move.l  a4,a3
+.sc:    move.b  (a3)+,(a2)+
+        subq.l  #1,d3
+        bne.s   .sc
+.fin:
+        endc
         move.l  a2,d0
         sub.l   a5,d0
         rts
 
+        ifne    M77_LIGHT_FAST
 ;----------------------------------------------------------------------
 ; Copy ladder. Enter at (cpy_ret - 2*N) to copy N bytes (0..32) from (a3)+ to
 ; (a2)+, then fall through to the rts. Reached via jsr (a6,d3.w) with a6 = cpy_ret
@@ -182,3 +222,4 @@ bulkcopy:
         neg.w   d3
         jsr     (a6,d3.w)
 .ret:   rts
+        endc

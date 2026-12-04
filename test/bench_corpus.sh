@@ -74,17 +74,19 @@ for F in "$DIR"/*; do
     OUT_MAX=$(( ORIG + 64 ))
     W="/tmp/bench_$NAME"; rm -rf "$W"; mkdir -p "$W/ls" "$W/hv" "$W/zx" "$W/df" "$W/l4"
 
-    # misa light (speed), LIGHT_LEVEL (default 3)
+    # misa light, LIGHT_LEVEL (default 3): speed then size variant
     "$MISA" compress -l "$LIGHT_LEVEL" "$F" -o "$W/ls/c" -f >/dev/null 2>&1
     tail -c +7 "$W/ls/c" > "$W/ls/sample.stream"
     S=$(wc -c < "$W/ls/sample.stream" | tr -d ' ')
-    asm "$W/ls" "-DUSE_SPEED" stub.asm && row "misa-light" "$W/ls/test.exe" Misa77Decode - - "$S"
+    asm "$W/ls" "-DM77_LIGHT_FAST=1" stub.asm && row "misa-light" "$W/ls/test.exe" Misa77Decode - - "$S"
+    asm "$W/ls" "-DM77_LIGHT_FAST=0" stub.asm && row "misa-light-size" "$W/ls/test.exe" Misa77Decode - - "$S"
 
-    # misa heavy (speed), level 6
+    # misa heavy, level 6: speed then size variant
     "$MISA" compress -l 6 "$F" -o "$W/hv/c" -f >/dev/null 2>&1
     tail -c +7 "$W/hv/c" > "$W/hv/sample.stream"
     S=$(wc -c < "$W/hv/sample.stream" | tr -d ' ')
-    asm "$W/hv" "-DUSE_HEAVY_SPEED" stub.asm && row "misa-heavy" "$W/hv/test.exe" Misa77Decode - - "$S"
+    asm "$W/hv" "-DUSE_HEAVY -DM77_HEAVY_FAST=1" stub.asm && row "misa-heavy" "$W/hv/test.exe" Misa77Decode - - "$S"
+    asm "$W/hv" "-DUSE_HEAVY -DM77_HEAVY_FAST=0" stub.asm && row "misa-heavy-size" "$W/hv/test.exe" Misa77Decode - - "$S"
 
     # zx0 (salvador, modern V2)
     if [ "$HAVE_ZX0" = 1 ]; then
