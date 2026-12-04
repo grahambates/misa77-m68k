@@ -1,0 +1,9 @@
+# build / test artifacts
+*.o
+*.bin
+test/node_modules/
+test/lz4raw
+gen
+
+# macOS
+.DS_Store

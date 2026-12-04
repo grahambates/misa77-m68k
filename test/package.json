@@ -1,0 +1,9 @@
+{
+  "name": "misa77-m68k-test",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PUAE round-trip verifier for the misa77 68000 decoders",
+  "devDependencies": {
+    "puae-debugger": "^1.4.0"
+  }
+}
