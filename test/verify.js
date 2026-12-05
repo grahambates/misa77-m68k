@@ -8,7 +8,7 @@
 //   4. reads those bytes and byte-compares them against the expected original.
 //
 // Usage: verify.js <test.exe> <expected-file> [out.bin]
-//   ROM env var (or ~/Documents/WinUAE/Kickstarts/Kick13.rom) selects the Kickstart.
+//   ROM env var (or ~/Documents/WinUAE/Kickstarts/kick13.rom) selects the Kickstart.
 // Exit code 0 on PASS, non-zero otherwise.
 const fs = require('fs');
 const { puae } = require('puae-debugger/api');
@@ -16,7 +16,7 @@ const { puae } = require('puae-debugger/api');
 const EXE = process.argv[2];
 const EXPECT = process.argv[3];
 const OUTBIN = process.argv[4];
-const ROM = process.env.ROM || process.env.HOME + '/Documents/WinUAE/Kickstarts/Kick13.rom';
+const ROM = process.env.ROM || process.env.HOME + '/Documents/WinUAE/Kickstarts/kick13.rom';
 if (!EXE || !EXPECT) {
     console.error('usage: verify.js <test.exe> <expected-file> [out.bin]');
     process.exit(2);

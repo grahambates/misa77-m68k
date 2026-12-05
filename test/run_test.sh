@@ -24,7 +24,6 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"         # repo root (parent of test/)
 TESTDIR="$ROOT/test"
 AMIGA_BIN="${AMIGA_BIN:-}"                        # dir holding vasmm68k_mot/vlink, else they're found on PATH
 VASM="${VASM:-${AMIGA_BIN:+$AMIGA_BIN/}vasmm68k_mot}"
-VLINK="${VLINK:-${AMIGA_BIN:+$AMIGA_BIN/}vlink}"
 MISA="${MISA:-misa}"                             # misa77 CLI (compressor); override with MISA=/path/to/misa
 WORK="${WORK:-/tmp/misa_m68k_test}"
 
@@ -32,7 +31,7 @@ SAMPLE="${1:?usage: run_test.sh <sample-file> [size|speed] [level]}"
 VARIANT="${2:-size}"
 LEVEL="${3:-3}"
 
-for t in "$VASM" "$VLINK" "$MISA"; do
+for t in "$VASM" "$MISA"; do
     command -v "$t" >/dev/null 2>&1 || { echo "missing tool: $t (set AMIGA_BIN=<dir>, MISA=<path>, or add to PATH)" >&2; exit 1; }
 done
 
@@ -72,10 +71,8 @@ STREAM_SIZE=$(wc -c < "$WORK/sample.stream" | tr -d ' ')
 OUT_MAX=$(( ORIG_SIZE + 64 ))
 
 # assemble (cwd = WORK so incbin finds sample.stream; -I for includes)
-( cd "$WORK" && "$VASM" -m68000 -Fhunk $DEF_SPEED -DOUT_MAX=$OUT_MAX \
-      -I"$ROOT" -I"$TESTDIR" -o "$WORK/stub.o" "$TESTDIR/stub.asm" )
-
-"$VLINK" -bamigahunk -o "$WORK/test.exe" "$WORK/stub.o"
+( cd "$WORK" && "$VASM" -m68000 -Fhunkexe -kick1hunks $DEF_SPEED -DOUT_MAX=$OUT_MAX \
+      -I"$ROOT" -I"$TESTDIR" -o "$WORK/test.exe" "$TESTDIR/stub.asm" )
 
 cat > "$WORK/meta.txt" <<EOF
 variant=$VARIANT

@@ -7,7 +7,7 @@
 //
 // Usage: profile.js <test.exe> <entry-symbol>
 //   entry-symbol: _misa77_light_decode_size or _misa77_light_decode_speed
-//   ROM env var (or ~/Documents/WinUAE/Kickstarts/Kick13.rom) selects the Kickstart.
+//   ROM env var (or ~/Documents/WinUAE/Kickstarts/kick13.rom) selects the Kickstart.
 // Prints one line of JSON.
 const { puae } = require('puae-debugger/api');
 
@@ -15,7 +15,7 @@ const EXE = process.argv[2];
 const ENTRY = process.argv[3];
 // Optional known output size, for decoders that don't return the length in d0.
 const KNOWN = process.argv[4] ? parseInt(process.argv[4], 10) : null;
-const ROM = process.env.ROM || process.env.HOME + '/Documents/WinUAE/Kickstarts/Kick13.rom';
+const ROM = process.env.ROM || process.env.HOME + '/Documents/WinUAE/Kickstarts/kick13.rom';
 const CPU_HZ = 7093790;                 // PAL 68000
 if (!EXE || !ENTRY) { console.error('usage: profile.js <test.exe> <entry-symbol>'); process.exit(2); }
 const int = v => (typeof v === 'number' ? v : parseInt(v, 16));

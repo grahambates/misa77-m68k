@@ -129,7 +129,7 @@ m68k/test/run_test.sh <sample-file> [size|speed] [level]   # e.g. README.md spee
 
 Verification (`test/verify.js`) uses the `puae-debugger` JavaScript automation API
 directly (no MCP/child process); the harness `npm install`s it in `test/` on first
-run. The Kickstart comes from `$ROM` (default `~/Documents/WinUAE/Kickstarts/Kick13.rom`).
+run. The Kickstart comes from `$ROM` (default `~/Documents/WinUAE/Kickstarts/kick13.rom`).
 Set `NO_VERIFY=1` to only produce `test.exe`. The stub traps on `ILLEGAL` after
 decoding; the verifier reads `d0` (length) and `a2` (output base) and compares the bytes.
 

@@ -13,7 +13,7 @@ const fs = require('fs');
 const { puae } = require('puae-debugger/api');
 
 const [, , EXE, EXP, ENTRY, KNOWN, OUTADDR] = process.argv;
-const ROM = process.env.ROM || process.env.HOME + '/Documents/WinUAE/Kickstarts/Kick13.rom';
+const ROM = process.env.ROM || process.env.HOME + '/Documents/WinUAE/Kickstarts/kick13.rom';
 const CPU_HZ = 7093790;                 // PAL 68000
 const int = v => (typeof v === 'number' ? v : parseInt(v, 16));
 
